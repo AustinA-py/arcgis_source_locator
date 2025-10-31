@@ -3,25 +3,144 @@
 {% block content %}
 <div class="row">
     <div class="col-12">
-        <h2>Feature Layers and Services</h2>
-        <button id="loadData" class="btn btn-success mb-3">Load Feature Layers</button>
-        <div id="loading" class="d-none">
-            <div class="spinner-border" role="status">
-                <span class="visually-hidden">Loading...</span>
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h2 id="dashboardTitle">{{ username }}'s Query</h2>
+            <button id="loadData" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#filtersModal">Load Feature Layers</button>
+        </div>
+    </div>
+</div>
+
+<!-- Filters Modal -->
+<div class="modal fade" id="filtersModal" tabindex="-1" aria-labelledby="filtersModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="filtersModalLabel">Filter Feature Layers</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
             </div>
-            Loading feature layers...
+            <div class="modal-body">
+                <!-- Loading spinner -->
+                <div id="filtersLoading" class="text-center py-4">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                    <p class="mt-2 text-muted">Retrieving filters...</p>
+                </div>
+                
+                <!-- Filter form (initially hidden) -->
+                <form id="filtersForm" class="d-none">
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="itemTypesFilter" class="form-label">Item Types</label>
+                                <div class="dropdown">
+                                    <button class="btn btn-outline-secondary dropdown-toggle w-100 text-start" type="button" id="itemTypesDropdown" data-bs-toggle="dropdown" aria-expanded="false">
+                                        All Item Types
+                                    </button>
+                                    <ul class="dropdown-menu w-100" aria-labelledby="itemTypesDropdown" id="itemTypesDropdownMenu">
+                                        <!-- Will be populated dynamically -->
+                                    </ul>
+                                </div>
+                                <div id="selectedItemTypes" class="mt-2"></div>
+                            </div>
+                        </div>
+                        
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="geometryTypesFilter" class="form-label">Geometry Types</label>
+                                <div class="dropdown">
+                                    <button class="btn btn-outline-secondary dropdown-toggle w-100 text-start" type="button" id="geometryTypesDropdown" data-bs-toggle="dropdown" aria-expanded="false">
+                                        All Geometry Types
+                                    </button>
+                                    <ul class="dropdown-menu w-100" aria-labelledby="geometryTypesDropdown" id="geometryTypesDropdownMenu">
+                                        <!-- Will be populated dynamically -->
+                                    </ul>
+                                </div>
+                                <div id="selectedGeometryTypes" class="mt-2"></div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="ownerFilter" class="form-label">Owners</label>
+                                <div class="dropdown">
+                                    <button class="btn btn-outline-secondary dropdown-toggle w-100 text-start" type="button" id="ownerDropdown" data-bs-toggle="dropdown" aria-expanded="false">
+                                        Select Owners
+                                    </button>
+                                    <ul class="dropdown-menu w-100" aria-labelledby="ownerDropdown" id="ownerDropdownMenu">
+                                        <!-- Will be populated dynamically -->
+                                    </ul>
+                                </div>
+                                <div id="selectedOwners" class="mt-2"></div>
+                            </div>
+                        </div>
+                        
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="tagsFilter" class="form-label">Common Tags</label>
+                                <div class="dropdown">
+                                    <button class="btn btn-outline-secondary dropdown-toggle w-100 text-start" type="button" id="tagsDropdown" data-bs-toggle="dropdown" aria-expanded="false">
+                                        Select Tags
+                                    </button>
+                                    <ul class="dropdown-menu w-100" aria-labelledby="tagsDropdown" id="tagsDropdownMenu">
+                                        <!-- Common tags will be populated here -->
+                                    </ul>
+                                </div>
+                                <div id="selectedTags" class="mt-2"></div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6">
+                            <div class="mb-3">
+                                <label for="maxItems" class="form-label">Max Items</label>
+                                <select class="form-select" id="maxItems">
+                                    <option value="100">100</option>
+                                    <option value="500">500</option>
+                                    <option value="1000" selected>1000</option>
+                                    <option value="2000">2000</option>
+                                </select>
+                            </div>
+                        </div>
+                    </div>
+                </form>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" id="applyFilters" disabled>Load Data</button>
+                
+                <!-- Loading state for data loading -->
+                <div id="dataLoading" class="d-none text-center w-100">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                    <p class="mt-2 text-muted">Loading feature layers...</p>
+                </div>
+            </div>
         </div>
     </div>
 </div>
 
 <div class="row">
     <div class="col-md-4">
-        <div class="card">
+        <div class="card mb-3">
             <div class="card-header">
                 <h5>Summary</h5>
             </div>
             <div class="card-body" id="summary">
                 <!-- Summary will be loaded here -->
+            </div>
+        </div>
+        
+        <div class="card">
+            <div class="card-header">
+                <h5>Applied Filters</h5>
+            </div>
+            <div class="card-body" id="appliedFilters">
+                <p class="text-muted">No filters applied</p>
             </div>
         </div>
     </div>
@@ -31,8 +150,8 @@
             <div class="card-header">
                 <h5>Services and Layers</h5>
             </div>
-            <div class="card-body">
-                <div id="servicesData">
+            <div class="card-body p-0">
+                <div id="servicesData" class="services-container">
                     <!-- Services data will be loaded here -->
                 </div>
             </div>
@@ -43,68 +162,543 @@
 
 {% block scripts %}
 <script>
-document.getElementById('loadData').addEventListener('click', async function() {
+// Show modal automatically when page loads (after authentication)
+document.addEventListener('DOMContentLoaded', function() {
+    const filtersModal = new bootstrap.Modal(document.getElementById('filtersModal'));
+    filtersModal.show();
+    // Load filters after modal is shown
+    loadAvailableOwners();
+});
+
+// Reset modal state when it's opened (for subsequent opens)
+document.getElementById('filtersModal').addEventListener('show.bs.modal', function() {
+    // Only reset if this isn't the initial load
+    if (document.getElementById('filtersForm').classList.contains('d-none') && 
+        document.getElementById('filtersLoading').classList.contains('d-none')) {
+        resetModalState();
+        loadAvailableOwners();
+    }
+});
+
+// Global arrays to store selected values
+let selectedOwners = [];
+let selectedTags = [];
+let selectedItemTypes = []; // Empty means all types
+let selectedGeometryTypes = []; // Empty means all types
+
+async function loadAvailableOwners() {
+    try {
+        // Show loading spinner
+        document.getElementById('filtersLoading').classList.remove('d-none');
+        document.getElementById('filtersForm').classList.add('d-none');
+        
+        // Load owners
+        const ownersPromise = fetch('/owners').then(response => response.json());
+        
+        // Load tags
+        const tagsPromise = fetch('/tags').then(response => response.json());
+        
+        // Wait for both to complete
+        const [ownersData, tagsData] = await Promise.all([
+            ownersPromise.catch(() => ({ owners: [] })),
+            tagsPromise.catch(() => ({ tags: [] }))
+        ]);
+        
+        // Populate dropdowns
+        if (ownersData.owners) {
+            populateDropdown('ownerDropdownMenu', ownersData.owners, 'owner');
+        }
+        
+        if (tagsData.tags) {
+            populateDropdown('tagsDropdownMenu', tagsData.tags, 'tags');
+        } else {
+            // Fallback to default tags
+            const defaultTags = [
+                'basemap', 'transportation', 'boundaries', 'environment', 'imagery',
+                'demographics', 'elevation', 'planning', 'utilities', 'emergency'
+            ];
+            populateDropdown('tagsDropdownMenu', defaultTags, 'tags');
+        }
+        
+        // Initialize item types and geometry types dropdowns
+        initializeItemTypes();
+        initializeGeometryTypes();
+        
+        // Small delay to ensure all DOM updates are complete
+        setTimeout(() => {
+            // Hide loading spinner and show form
+            document.getElementById('filtersLoading').classList.add('d-none');
+            document.getElementById('filtersForm').classList.remove('d-none');
+            
+            // Enable the Load Data button once filters are loaded
+            const applyButton = document.getElementById('applyFilters');
+            applyButton.disabled = false;
+            applyButton.textContent = 'Load Data';
+        }, 100);
+        
+    } catch (error) {
+        console.error('Error loading filters:', error);
+        
+        // Initialize with defaults
+        initializeItemTypes();
+        initializeGeometryTypes();
+        
+        // Small delay to ensure all DOM updates are complete
+        setTimeout(() => {
+            // Hide loading spinner and show form with defaults
+            document.getElementById('filtersLoading').classList.add('d-none');
+            document.getElementById('filtersForm').classList.remove('d-none');
+            
+            // Enable the Load Data button even with defaults
+            const applyButton = document.getElementById('applyFilters');
+            applyButton.disabled = false;
+            applyButton.textContent = 'Load Data';
+        }, 100);
+    }
+}
+
+function initializeItemTypes() {
+    const itemTypes = [
+        { value: 'Feature Service', label: 'Feature Service' },
+        { value: 'Map Service', label: 'Map Service' },
+        { value: 'Image Service', label: 'Image Service' },
+        { value: 'Vector Tile Service', label: 'Vector Tile Service' },
+        { value: 'Scene Service', label: 'Scene Service' },
+        { value: 'Stream Service', label: 'Stream Service' }
+    ];
+    
+    populateDropdown('itemTypesDropdownMenu', itemTypes.map(item => item.value), 'itemTypes');
+    
+    // No default selection - empty means all types
+    updateSelectedDisplay('selectedItemTypes', selectedItemTypes);
+    updateDropdownButtonText('itemTypesDropdown', selectedItemTypes, 'itemTypes');
+}
+
+function initializeGeometryTypes() {
+    const geometryTypes = [
+        { value: 'esriGeometryPoint', label: 'Point' },
+        { value: 'esriGeometryPolyline', label: 'Polyline' },
+        { value: 'esriGeometryPolygon', label: 'Polygon' },
+        { value: 'esriGeometryMultipoint', label: 'Multipoint' },
+        { value: 'esriGeometryEnvelope', label: 'Envelope' },
+        { value: 'Table', label: 'Table' }
+    ];
+    
+    const menu = document.getElementById('geometryTypesDropdownMenu');
+    menu.innerHTML = '';
+    
+    geometryTypes.forEach(item => {
+        const li = document.createElement('li');
+        const safeId = `geometryTypes_${item.value.replace(/[^a-zA-Z0-9]/g, '_')}`;
+        li.innerHTML = `
+            <div class="form-check dropdown-item-check">
+                <input class="form-check-input" type="checkbox" value="${item.value}" id="${safeId}" onchange="updateSelection('geometryTypes', '${item.value}', this.checked)">
+                <label class="form-check-label" for="${safeId}" title="${item.label}">
+                    ${item.label}
+                </label>
+            </div>
+        `;
+        menu.appendChild(li);
+    });
+}
+
+// Function removed - now handled in loadAvailableOwners()
+
+function populateDropdown(menuId, items, type) {
+    const menu = document.getElementById(menuId);
+    menu.innerHTML = '';
+    
+    items.forEach(item => {
+        const li = document.createElement('li');
+        const safeId = `${type}_${item.replace(/[^a-zA-Z0-9]/g, '_')}`;
+        li.innerHTML = `
+            <div class="form-check dropdown-item-check">
+                <input class="form-check-input" type="checkbox" value="${item}" id="${safeId}" onchange="updateSelection('${type}', '${item}', this.checked)">
+                <label class="form-check-label" for="${safeId}" title="${item}">
+                    ${item}
+                </label>
+            </div>
+        `;
+        menu.appendChild(li);
+    });
+}
+
+function updateSelection(type, value, isChecked) {
+    let selectedArray, displayId, dropdownButtonId;
+    
+    switch(type) {
+        case 'owner':
+            selectedArray = selectedOwners;
+            displayId = 'selectedOwners';
+            dropdownButtonId = 'ownerDropdown';
+            break;
+        case 'tags':
+            selectedArray = selectedTags;
+            displayId = 'selectedTags';
+            dropdownButtonId = 'tagsDropdown';
+            break;
+        case 'itemTypes':
+            selectedArray = selectedItemTypes;
+            displayId = 'selectedItemTypes';
+            dropdownButtonId = 'itemTypesDropdown';
+            break;
+        case 'geometryTypes':
+            selectedArray = selectedGeometryTypes;
+            displayId = 'selectedGeometryTypes';
+            dropdownButtonId = 'geometryTypesDropdown';
+            break;
+    }
+    
+    if (isChecked) {
+        if (!selectedArray.includes(value)) {
+            selectedArray.push(value);
+        }
+    } else {
+        const index = selectedArray.indexOf(value);
+        if (index > -1) {
+            selectedArray.splice(index, 1);
+        }
+    }
+    
+    // Update display
+    updateSelectedDisplay(displayId, selectedArray);
+    updateDropdownButtonText(dropdownButtonId, selectedArray, type);
+}
+
+function updateSelectedDisplay(displayId, selectedArray) {
+    const container = document.getElementById(displayId);
+    container.innerHTML = '';
+    
+    selectedArray.forEach(item => {
+        const badge = document.createElement('span');
+        badge.className = 'badge bg-primary me-1 mb-1';
+        badge.innerHTML = `${item} <span class="ms-1" style="cursor: pointer;" onclick="removeSelection('${displayId}', '${item}')">&times;</span>`;
+        container.appendChild(badge);
+    });
+}
+
+function updateDropdownButtonText(buttonId, selectedArray, type) {
+    const button = document.getElementById(buttonId);
+    let typeName, defaultText;
+    
+    switch(type) {
+        case 'owner':
+            typeName = 'Owners';
+            defaultText = 'Select Owners';
+            break;
+        case 'tags':
+            typeName = 'Tags';
+            defaultText = 'Select Tags';
+            break;
+        case 'itemTypes':
+            typeName = 'Item Types';
+            defaultText = 'All Item Types';
+            break;
+        case 'geometryTypes':
+            typeName = 'Geometry Types';
+            defaultText = 'All Geometry Types';
+            break;
+    }
+    
+    if (selectedArray.length === 0) {
+        button.textContent = defaultText;
+    } else if (selectedArray.length === 1) {
+        // Show friendly names for geometry types
+        if (type === 'geometryTypes') {
+            const friendlyNames = {
+                'esriGeometryPoint': 'Point',
+                'esriGeometryPolyline': 'Polyline', 
+                'esriGeometryPolygon': 'Polygon',
+                'esriGeometryMultipoint': 'Multipoint',
+                'esriGeometryEnvelope': 'Envelope',
+                'Table': 'Table'
+            };
+            button.textContent = friendlyNames[selectedArray[0]] || selectedArray[0];
+        } else {
+            button.textContent = selectedArray[0];
+        }
+    } else {
+        button.textContent = `${selectedArray.length} ${typeName} Selected`;
+    }
+}
+
+function removeSelection(displayId, item) {
+    let type;
+    switch(displayId) {
+        case 'selectedOwners':
+            type = 'owner';
+            break;
+        case 'selectedTags':
+            type = 'tags';
+            break;
+        case 'selectedItemTypes':
+            type = 'itemTypes';
+            break;
+        case 'selectedGeometryTypes':
+            type = 'geometryTypes';
+            break;
+    }
+    
+    const safeId = `${type}_${item.replace(/[^a-zA-Z0-9]/g, '_')}`;
+    const checkbox = document.getElementById(safeId);
+    
+    if (checkbox) {
+        checkbox.checked = false;
+        updateSelection(type, item, false);
+    }
+}
+
+function getSelectedValues(type) {
+    switch(type) {
+        case 'owner':
+            return selectedOwners;
+        case 'tags':
+            return selectedTags;
+        case 'itemTypes':
+            return selectedItemTypes;
+        case 'geometryTypes':
+            return selectedGeometryTypes;
+        default:
+            return [];
+    }
+}
+
+function resetModalState() {
+    // Hide form and show initial loading spinner when modal is reset
+    document.getElementById('filtersForm').classList.add('d-none');
+    document.getElementById('filtersLoading').classList.remove('d-none');
+    
+    // Hide data loading spinner and show buttons
+    document.querySelector('.modal-footer .btn-secondary').classList.remove('d-none');
+    document.querySelector('.modal-footer .btn-primary').classList.remove('d-none');
+    document.getElementById('dataLoading').classList.add('d-none');
+    
+    // Disable button until filters are loaded
+    const applyButton = document.getElementById('applyFilters');
+    applyButton.disabled = true;
+    applyButton.textContent = 'Loading filters...';
+}
+
+document.getElementById('applyFilters').addEventListener('click', async function() {
     const loading = document.getElementById('loading');
     const button = this;
+    const modal = bootstrap.Modal.getInstance(document.getElementById('filtersModal'));
     
-    button.disabled = true;
-    loading.classList.remove('d-none');
+    // Collect filter values
+    const filters = {
+        item_types: getSelectedValues('itemTypes'),
+        geometry_types: getSelectedValues('geometryTypes'),
+        owners: getSelectedValues('owner'),
+        tags: getSelectedValues('tags'),
+        max_items: parseInt(document.getElementById('maxItems').value)
+    };
+    
+    // Remove empty filters
+    Object.keys(filters).forEach(key => {
+        if (filters[key] === '' || (Array.isArray(filters[key]) && filters[key].length === 0)) {
+            delete filters[key];
+        }
+    });
+    
+    // Hide the form and buttons, show loading spinner in modal
+    document.getElementById('filtersForm').classList.add('d-none');
+    document.querySelector('.modal-footer .btn-secondary').classList.add('d-none');
+    document.querySelector('.modal-footer .btn-primary').classList.add('d-none');
+    document.getElementById('dataLoading').classList.remove('d-none');
     
     try {
-        const response = await fetch('/feature-layers');
+        const response = await fetch('/feature-layers', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(filters)
+        });
+        
         const data = await response.json();
         
         if (response.ok) {
             displaySummary(data.summary);
             displayServices(data.services);
+            displayAppliedFilters(filters);
+            
+            // Close the modal after successful data load
+            modal.hide();
         } else {
-            alert('Error: ' + data.error);
+            showAlert('Error: ' + data.error, 'danger');
+            
+            // Reset modal state on error
+            resetModalState();
         }
     } catch (error) {
-        alert('Error loading data: ' + error.message);
-    } finally {
-        loading.classList.add('d-none');
-        button.disabled = false;
+        showAlert('Error loading data: ' + error.message, 'danger');
+        
+        // Reset modal state on error
+        resetModalState();
     }
 });
 
 function displaySummary(summary) {
     document.getElementById('summary').innerHTML = `
         <p><strong>Total Services:</strong> ${summary.total_services}</p>
-        <p><strong>Total Layers:</strong> ${summary.total_layers}</p>
+        <p><strong>Total Items:</strong> ${summary.total_layers}</p>
+        <p class="ms-3 mb-1">📍 <strong>Feature Layers:</strong> ${summary.total_feature_layers || 0}</p>
+        <p class="ms-3">📊 <strong>Tables:</strong> ${summary.total_tables || 0}</p>
     `;
 }
 
 function displayServices(services) {
     let html = '';
     
-    services.forEach(service => {
-        html += `
-            <div class="accordion-item mb-3">
-                <h6><strong>${service.title}</strong></h6>
-                <p><small>Owner: ${service.owner} | Created: ${new Date(service.created).toLocaleDateString()}</small></p>
-                <div class="ms-3">
-                    <strong>Layers (${service.layers.length}):</strong>
-                    <ul class="list-group list-group-flush">
-        `;
-        
-        service.layers.forEach(layer => {
+    if (services.length === 0) {
+        html = '<div class="alert alert-info">No services found matching your criteria.</div>';
+    } else {
+        services.forEach((service, index) => {
+            const collapseId = `service-${index}`;
             html += `
-                <li class="list-group-item">
-                    <strong>${layer.name}</strong><br>
-                    <small>Type: ${layer.geometry_type} | Features: ${layer.feature_count}</small>
-                </li>
+                <div class="service-item">
+                    <div class="card">
+                        <div class="card-header" data-bs-toggle="collapse" data-bs-target="#${collapseId}" aria-expanded="false" aria-controls="${collapseId}">
+                            <h6 class="mb-1"><strong>${service.title}</strong>
+                                <span class="collapse-icon">▼</span>
+                            </h6>
+                            <small class="text-muted">
+                                Owner: ${service.owner} | 
+                                Type: ${service.item_type || 'Unknown'} | 
+                                Created: ${new Date(service.created).toLocaleDateString()} |
+                                Layers: ${service.layers.length}
+                            </small>
+                        </div>
+                        <div class="collapse" id="${collapseId}">
+                            <div class="card-body">
+                                <div class="row">
+            `;
+            
+            service.layers.forEach(layer => {
+                const geometryIcon = getGeometryIcon(layer.geometry_type);
+                const isTable = layer.geometry_type === 'Table';
+                const layerTypeClass = isTable ? 'table-item' : 'layer-item';
+                const countLabel = isTable ? 'records' : 'features';
+                
+                html += `
+                    <div class="col-md-6 mb-2">
+                        <div class="${layerTypeClass} p-2 border rounded">
+                            <div class="d-flex align-items-center">
+                                <span class="geometry-icon me-2">${geometryIcon}</span>
+                                <div class="flex-grow-1">
+                                    <strong>${layer.name}</strong>
+                                    ${layer.layer_type ? `<span class="badge bg-secondary ms-2 small">${layer.layer_type}</span>` : ''}
+                                    <br>
+                                    <small class="text-muted">
+                                        ${layer.geometry_type} | ${layer.feature_count.toLocaleString()} ${countLabel}
+                                    </small>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+            
+            html += `
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
             `;
         });
-        
-        html += `
-                    </ul>
-                </div>
-            </div>
-        `;
-    });
+    }
     
     document.getElementById('servicesData').innerHTML = html;
+}
+
+function getGeometryIcon(geometryType) {
+    const icons = {
+        'esriGeometryPoint': '📍',
+        'esriGeometryPolyline': '📏',
+        'esriGeometryPolygon': '🔳',
+        'esriGeometryMultipoint': '📌',
+        'esriGeometryEnvelope': '⬜',
+        'Table': '📊',
+        'Unknown': '❓'
+    };
+    return icons[geometryType] || icons['Unknown'];
+}
+
+function displayAppliedFilters(filters) {
+    let html = '';
+    const hasFilters = Object.keys(filters).some(key => {
+        const value = filters[key];
+        return Array.isArray(value) ? value.length > 0 : value;
+    });
+    
+    if (!hasFilters) {
+        html = '<p class="text-muted">No filters applied - showing all available data</p>';
+    } else {
+        html = '<div class="filter-summary">';
+        
+        // Item Types
+        if (filters.item_types && filters.item_types.length > 0) {
+            html += '<div class="mb-2"><strong>Item Types:</strong><br>';
+            filters.item_types.forEach(type => {
+                html += `<span class="badge bg-primary me-1 mb-1">${type}</span>`;
+            });
+            html += '</div>';
+        } else {
+            html += '<div class="mb-2"><strong>Item Types:</strong> <span class="text-muted">All types</span></div>';
+        }
+        
+        // Geometry Types
+        if (filters.geometry_types && filters.geometry_types.length > 0) {
+            html += '<div class="mb-2"><strong>Geometry Types:</strong><br>';
+            filters.geometry_types.forEach(type => {
+                const friendlyNames = {
+                    'esriGeometryPoint': 'Point',
+                    'esriGeometryPolyline': 'Polyline',
+                    'esriGeometryPolygon': 'Polygon',
+                    'esriGeometryMultipoint': 'Multipoint',
+                    'esriGeometryEnvelope': 'Envelope',
+                    'Table': 'Table'
+                };
+                const displayName = friendlyNames[type] || type;
+                html += `<span class="badge bg-secondary me-1 mb-1">${displayName}</span>`;
+            });
+            html += '</div>';
+        } else {
+            html += '<div class="mb-2"><strong>Geometry Types:</strong> <span class="text-muted">All types</span></div>';
+        }
+        
+        // Owners
+        if (filters.owners && filters.owners.length > 0) {
+            html += '<div class="mb-2"><strong>Owners:</strong><br>';
+            filters.owners.forEach(owner => {
+                html += `<span class="badge bg-success me-1 mb-1">${owner}</span>`;
+            });
+            html += '</div>';
+        } else {
+            html += '<div class="mb-2"><strong>Owners:</strong> <span class="text-muted">All Owners</span></div>';
+        }
+        
+        // Tags
+        if (filters.tags && filters.tags.length > 0) {
+            html += '<div class="mb-2"><strong>Tags:</strong><br>';
+            filters.tags.forEach(tag => {
+                html += `<span class="badge bg-info me-1 mb-1">${tag}</span>`;
+            });
+            html += '</div>';
+        } else {
+            html += '<div class="mb-2"><strong>Tags:</strong> <span class="text-muted">None</span></div>';
+        }
+        
+        // Max Items
+        if (filters.max_items) {
+            html += `<div class="mb-2"><strong>Max Items:</strong> ${filters.max_items}</div>`;
+        }
+        
+        html += '</div>';
+    }
+    
+    document.getElementById('appliedFilters').innerHTML = html;
 }
 </script>
 {% endblock %}

@@ -46,19 +46,22 @@ def connect():
     
     return jsonify({'success': False, 'error': 'Form validation failed'})
 
-@app.route('/feature-layers')
+@app.route('/feature-layers', methods=['POST'])
 def get_feature_layers():
     if not session.get('connected'):
         return jsonify({'error': 'Not connected to AGOL'}), 401
     
     try:
+        # Get filter parameters from the request
+        filters = request.get_json() or {}
+        
         agol_service = AGOLService(
             username=session.get('username'),
             password=session.get('password'),
             portal_url=session.get('portal_url')
         )
         
-        layers_data = agol_service.get_all_feature_layers_with_services()
+        layers_data = agol_service.get_all_feature_layers_with_services(filters)
         return jsonify(layers_data)
     
     except Exception as e:
@@ -69,7 +72,47 @@ def get_feature_layers():
 def dashboard():
     if not session.get('connected'):
         return redirect('/')
-    return render_template('dashboard.html')
+    
+    username = session.get('username', 'User')
+    return render_template('dashboard.html', username=username)
+
+@app.route('/owners')
+def get_owners():
+    if not session.get('connected'):
+        return jsonify({'error': 'Not connected to AGOL'}), 401
+    
+    try:
+        agol_service = AGOLService(
+            username=session.get('username'),
+            password=session.get('password'),
+            portal_url=session.get('portal_url')
+        )
+        
+        owners = agol_service.get_available_owners()
+        return jsonify({'owners': owners})
+    
+    except Exception as e:
+        logger.error(f"Error fetching owners: {str(e)}")
+        return jsonify({'error': str(e)}), 500
+
+@app.route('/tags')
+def get_tags():
+    if not session.get('connected'):
+        return jsonify({'error': 'Not connected to AGOL'}), 401
+    
+    try:
+        agol_service = AGOLService(
+            username=session.get('username'),
+            password=session.get('password'),
+            portal_url=session.get('portal_url')
+        )
+        
+        tags = agol_service.get_common_tags()
+        return jsonify({'tags': tags})
+    
+    except Exception as e:
+        logger.error(f"Error fetching tags: {str(e)}")
+        return jsonify({'error': str(e)}), 500
 
 if __name__ == '__main__':
     app.run(debug=True)

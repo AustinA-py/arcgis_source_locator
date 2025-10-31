@@ -1,6 +1,6 @@
-Flask==2.3.3
-Flask-WTF==1.2.1
-WTForms==3.1.0
-arcgis==2.2.0
-python-dotenv==1.0.0
-gunicorn==21.2.0
+Flask
+Flask-WTF
+WTForms
+arcgis
+python-dotenv
+gunicorn
