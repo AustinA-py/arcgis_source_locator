@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-6">
+        <div class="card">
+            <div class="card-header">
+                <h4>Connect to ArcGIS Online</h4>
+            </div>
+            <div class="card-body">
+                <form id="loginForm">
+                    {{ form.hidden_tag() }}
+                    <div class="mb-3">
+                        {{ form.username.label(class="form-label") }}
+                        {{ form.username(class="form-control") }}
+                    </div>
+                    <div class="mb-3">
+                        {{ form.password.label(class="form-label") }}
+                        {{ form.password(class="form-control") }}
+                    </div>
+                    <div class="mb-3">
+                        {{ form.portal_url.label(class="form-label") }}
+                        {{ form.portal_url(class="form-control") }}
+                    </div>
+                    <div class="d-grid">
+                        {{ form.submit(class="btn btn-primary", id="connectBtn") }}
+                    </div>
+                </form>
+                <div id="message" class="mt-3"></div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.getElementById('loginForm').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    
+    const btn = document.getElementById('connectBtn');
+    const message = document.getElementById('message');
+    
+    btn.disabled = true;
+    btn.textContent = 'Connecting...';
+    message.innerHTML = '';
+    
+    const formData = new FormData(this);
+    
+    try {
+        const response = await fetch('/connect', {
+            method: 'POST',
+            body: formData
+        });
+        
+        const result = await response.json();
+        
+        if (result.success) {
+            message.innerHTML = '<div class="alert alert-success">Connected successfully! Redirecting...</div>';
+            setTimeout(() => {
+                window.location.href = '/dashboard';
+            }, 1500);
+        } else {
+            message.innerHTML = `<div class="alert alert-danger">Error: ${result.error}</div>`;
+        }
+    } catch (error) {
+        message.innerHTML = `<div class="alert alert-danger">Connection failed: ${error.message}</div>`;
+    } finally {
+        btn.disabled = false;
+        btn.textContent = 'Connect';
+    }
+});
+</script>
+{% endblock %}

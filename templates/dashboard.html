@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <h2>Feature Layers and Services</h2>
+        <button id="loadData" class="btn btn-success mb-3">Load Feature Layers</button>
+        <div id="loading" class="d-none">
+            <div class="spinner-border" role="status">
+                <span class="visually-hidden">Loading...</span>
+            </div>
+            Loading feature layers...
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header">
+                <h5>Summary</h5>
+            </div>
+            <div class="card-body" id="summary">
+                <!-- Summary will be loaded here -->
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header">
+                <h5>Services and Layers</h5>
+            </div>
+            <div class="card-body">
+                <div id="servicesData">
+                    <!-- Services data will be loaded here -->
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.getElementById('loadData').addEventListener('click', async function() {
+    const loading = document.getElementById('loading');
+    const button = this;
+    
+    button.disabled = true;
+    loading.classList.remove('d-none');
+    
+    try {
+        const response = await fetch('/feature-layers');
+        const data = await response.json();
+        
+        if (response.ok) {
+            displaySummary(data.summary);
+            displayServices(data.services);
+        } else {
+            alert('Error: ' + data.error);
+        }
+    } catch (error) {
+        alert('Error loading data: ' + error.message);
+    } finally {
+        loading.classList.add('d-none');
+        button.disabled = false;
+    }
+});
+
+function displaySummary(summary) {
+    document.getElementById('summary').innerHTML = `
+        <p><strong>Total Services:</strong> ${summary.total_services}</p>
+        <p><strong>Total Layers:</strong> ${summary.total_layers}</p>
+    `;
+}
+
+function displayServices(services) {
+    let html = '';
+    
+    services.forEach(service => {
+        html += `
+            <div class="accordion-item mb-3">
+                <h6><strong>${service.title}</strong></h6>
+                <p><small>Owner: ${service.owner} | Created: ${new Date(service.created).toLocaleDateString()}</small></p>
+                <div class="ms-3">
+                    <strong>Layers (${service.layers.length}):</strong>
+                    <ul class="list-group list-group-flush">
+        `;
+        
+        service.layers.forEach(layer => {
+            html += `
+                <li class="list-group-item">
+                    <strong>${layer.name}</strong><br>
+                    <small>Type: ${layer.geometry_type} | Features: ${layer.feature_count}</small>
+                </li>
+            `;
+        });
+        
+        html += `
+                    </ul>
+                </div>
+            </div>
+        `;
+    });
+    
+    document.getElementById('servicesData').innerHTML = html;
+}
+</script>
+{% endblock %}
