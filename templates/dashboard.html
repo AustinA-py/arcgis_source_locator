@@ -158,6 +158,78 @@
         </div>
     </div>
 </div>
+
+<!-- Consuming Applications Modal -->
+<div class="modal fade" id="consumingAppsModal" tabindex="-1" aria-labelledby="consumingAppsModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="consumingAppsModalLabel">Consuming Applications: <span id="layerNameDisplay"></span></h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <!-- Loading state -->
+                <div id="searchLoading" class="text-center py-4">
+                    <div class="spinner-border text-primary" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                    <p class="mt-2 text-muted">Searching for consuming applications...</p>
+                </div>
+                
+                <!-- Filter by application type -->
+                <div id="appTypeFilter" class="mb-3 d-none">
+                    <label class="form-label"><strong>Filter by Type:</strong></label>
+                    <div class="btn-group w-100" role="group">
+                        <input type="radio" class="btn-check" name="filterAppType" id="filterAll" value="all" checked>
+                        <label class="btn btn-outline-secondary" for="filterAll">
+                            All Types
+                        </label>
+                        
+                        <input type="radio" class="btn-check" name="filterAppType" id="filterWebMap" value="Web Map">
+                        <label class="btn btn-outline-secondary" for="filterWebMap">
+                            <i class="fas fa-map me-1"></i>Web Maps
+                        </label>
+                        
+                        <input type="radio" class="btn-check" name="filterAppType" id="filterDashboard" value="Dashboard">
+                        <label class="btn btn-outline-secondary" for="filterDashboard">
+                            <i class="fas fa-chart-line me-1"></i>Dashboards
+                        </label>
+                        
+                        <input type="radio" class="btn-check" name="filterAppType" id="filterExperience" value="Web Experience">
+                        <label class="btn btn-outline-secondary" for="filterExperience">
+                            <i class="fas fa-cube me-1"></i>Experience
+                        </label>
+                        
+                        <input type="radio" class="btn-check" name="filterAppType" id="filterStoryMap" value="Story Map">
+                        <label class="btn btn-outline-secondary" for="filterStoryMap">
+                            <i class="fas fa-book me-1"></i>Story Maps
+                        </label>
+                        
+                        <input type="radio" class="btn-check" name="filterAppType" id="filterWebApp" value="Web Mapping Application">
+                        <label class="btn btn-outline-secondary" for="filterWebApp">
+                            <i class="fas fa-globe me-1"></i>Web Apps
+                        </label>
+                    </div>
+                </div>
+                
+                <!-- Results -->
+                <div id="consumingAppsResults" class="d-none">
+                    <!-- Results will be displayed here -->
+                </div>
+                
+                <!-- No results message -->
+                <div id="noResultsMessage" class="alert alert-info d-none" role="alert">
+                    <i class="fas fa-info-circle me-2"></i>
+                    <span id="noResultsText">No consuming applications found for this layer.</span>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
 {% endblock %}
 
 {% block scripts %}
@@ -583,16 +655,23 @@ function displayServices(services) {
                 html += `
                     <div class="col-md-6 mb-2">
                         <div class="${layerTypeClass} p-2 border rounded">
-                            <div class="d-flex align-items-center">
-                                <span class="geometry-icon me-2">${geometryIcon}</span>
-                                <div class="flex-grow-1">
-                                    <strong>${layer.name}</strong>
-                                    ${layer.layer_type ? `<span class="badge bg-secondary ms-2 small">${layer.layer_type}</span>` : ''}
-                                    <br>
-                                    <small class="text-muted">
-                                        ${layer.geometry_type} | ${layer.feature_count.toLocaleString()} ${countLabel}
-                                    </small>
+                            <div class="d-flex align-items-center justify-content-between">
+                                <div class="d-flex align-items-center flex-grow-1">
+                                    <span class="geometry-icon me-2">${geometryIcon}</span>
+                                    <div>
+                                        <strong>${layer.name}</strong>
+                                        ${layer.layer_type ? `<span class="badge bg-secondary ms-2 small">${layer.layer_type}</span>` : ''}
+                                        <br>
+                                        <small class="text-muted">
+                                            ${layer.geometry_type} | ${layer.feature_count.toLocaleString()} ${countLabel}
+                                        </small>
+                                    </div>
                                 </div>
+                                <button class="btn btn-sm btn-outline-primary ms-2" 
+                                        onclick="openConsumingAppsModal('${layer.url.replace(/'/g, "\\'")}', '${layer.name.replace(/'/g, "\\'")}')"
+                                        title="Find applications consuming this layer">
+                                    <i class="fas fa-link"></i> Uses
+                                </button>
                             </div>
                         </div>
                     </div>
@@ -699,6 +778,215 @@ function displayAppliedFilters(filters) {
     }
     
     document.getElementById('appliedFilters').innerHTML = html;
+}
+
+// Consuming Applications Functions
+let currentLayerUrl = null;
+let currentLayerName = null;
+let allConsumingApplications = [];  // Store all results for filtering
+
+function escapeHtml(text) {
+    if (!text) return '';
+    const map = {
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#039;'
+    };
+    return text.replace(/[&<>"']/g, m => map[m]);
+}
+
+function openConsumingAppsModal(layerUrl, layerName) {
+    currentLayerUrl = layerUrl;
+    currentLayerName = layerName;
+    allConsumingApplications = [];  // Reset stored results
+    
+    // Update modal title
+    document.getElementById('layerNameDisplay').textContent = layerName;
+    
+    // Reset modal state
+    document.getElementById('searchLoading').classList.remove('d-none');
+    document.getElementById('appTypeFilter').classList.add('d-none');
+    document.getElementById('consumingAppsResults').classList.add('d-none');
+    document.getElementById('noResultsMessage').classList.add('d-none');
+    
+    // Reset filter to "All Types"
+    document.getElementById('filterAll').checked = true;
+    
+    // Open modal
+    const modal = new bootstrap.Modal(document.getElementById('consumingAppsModal'));
+    modal.show();
+    
+    // Automatically search for consuming applications
+    searchConsumingApplications();
+}
+
+async function searchConsumingApplications() {
+    if (!currentLayerUrl) {
+        alert('No layer selected');
+        return;
+    }
+    
+    const appType = 'Web Map';  // Keep for backward compatibility, but will return all types
+    
+    // Show loading state
+    document.getElementById('searchLoading').classList.remove('d-none');
+    document.getElementById('appTypeFilter').classList.add('d-none');
+    document.getElementById('consumingAppsResults').classList.add('d-none');
+    document.getElementById('noResultsMessage').classList.add('d-none');
+    
+    try {
+        const response = await fetch('/consuming-applications', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                layer_url: currentLayerUrl,
+                app_type: appType
+            })
+        });
+        
+        const result = await response.json();
+        
+        if (response.ok) {
+            displayConsumingApplications(result);
+        } else {
+            throw new Error(result.error || 'Failed to search for consuming applications');
+        }
+    } catch (error) {
+        console.error('Error searching for consuming applications:', error);
+        document.getElementById('searchLoading').classList.add('d-none');
+        alert('Error: ' + error.message);
+    }
+}
+
+function filterApplications() {
+    const selectedFilter = document.querySelector('input[name="filterAppType"]:checked').value;
+    
+    // Filter the results
+    let filteredApps = allConsumingApplications;
+    if (selectedFilter !== 'all') {
+        filteredApps = allConsumingApplications.filter(app => app.type === selectedFilter);
+    }
+    
+    // Display filtered results
+    renderApplicationsList(filteredApps);
+}
+
+function displayConsumingApplications(result) {
+    document.getElementById('searchLoading').classList.add('d-none');
+    
+    // Store all results for filtering
+    allConsumingApplications = result.consuming_applications || [];
+    
+    if (allConsumingApplications.length === 0) {
+        document.getElementById('noResultsMessage').classList.remove('d-none');
+        document.getElementById('noResultsText').textContent = 
+            `No consuming applications found for this layer.`;
+        return;
+    }
+    
+    // Show filter
+    document.getElementById('appTypeFilter').classList.remove('d-none');
+    
+    // Add event listeners to filter buttons
+    document.querySelectorAll('input[name="filterAppType"]').forEach(radio => {
+        radio.addEventListener('change', filterApplications);
+    });
+    
+    // Display all results initially
+    renderApplicationsList(allConsumingApplications);
+}
+
+function renderApplicationsList(applicationsToRender) {
+    if (applicationsToRender.length === 0) {
+        document.getElementById('consumingAppsResults').classList.add('d-none');
+        document.getElementById('noResultsMessage').classList.remove('d-none');
+        document.getElementById('noResultsText').textContent = 
+            `No consuming applications found matching the selected filter.`;
+        return;
+    }
+    
+    document.getElementById('noResultsMessage').classList.add('d-none');
+    
+    let html = `
+        <div class="alert alert-success">
+            <i class="fas fa-check-circle me-2"></i>
+            Found <strong>${applicationsToRender.length}</strong> 
+            consuming application${applicationsToRender.length !== 1 ? 's' : ''}
+        </div>
+        <div class="list-group">
+    `;
+    
+    applicationsToRender.forEach(app => {
+        let modifiedDate = 'Unknown';
+        
+        // Parse the modified date if available
+        if (app.modified) {
+            try {
+                // Handle both ISO format and other date formats
+                const parsedDate = new Date(app.modified);
+                if (!isNaN(parsedDate)) {
+                    modifiedDate = parsedDate.toLocaleDateString();
+                }
+            } catch (e) {
+                modifiedDate = 'Unknown';
+            }
+        }
+        
+        // Determine icon and badge based on app type
+        let appIcon = 'fa-map';
+        let appBadgeText = app.type;
+        let appBadgeColor = 'bg-info';
+        
+        // Set colors and icons based on type
+        if (app.type === 'Web Map') {
+            appIcon = 'fa-map';
+            appBadgeColor = 'bg-info';
+        } else if (app.type === 'Dashboard') {
+            appIcon = 'fa-chart-line';
+            appBadgeColor = 'bg-warning';
+        } else if (app.type === 'Web Experience') {
+            appIcon = 'fa-cube';
+            appBadgeColor = 'bg-primary';
+        } else if (app.type === 'Story Map') {
+            appIcon = 'fa-book';
+            appBadgeColor = 'bg-secondary';
+        } else if (app.type === 'Web Mapping Application') {
+            appIcon = 'fa-globe';
+            appBadgeColor = 'bg-success';
+        }
+        
+        // Build the item URL
+        const itemUrl = app.url || '#';
+        
+        html += `
+            <div class="list-group-item">
+                <div class="d-flex w-100 justify-content-between align-items-start">
+                    <div class="flex-grow-1">
+                        <h6 class="mb-1"><i class="fas ${appIcon} me-2"></i>${escapeHtml(app.title)}</h6>
+                        <p class="mb-1 small text-muted">
+                            Type: ${appBadgeText} | Owner: ${escapeHtml(app.owner)} | Modified: ${modifiedDate}
+                        </p>
+                        ${app.description ? `<p class="mb-2 small">${escapeHtml(app.description)}</p>` : ''}
+                        <div>
+                            <a href="${itemUrl}" target="_blank" class="btn btn-sm btn-outline-primary">
+                                <i class="fas fa-external-link-alt me-1"></i>View Item
+                            </a>
+                        </div>
+                    </div>
+                    <span class="badge ${appBadgeColor}">${appBadgeText}</span>
+                </div>
+            </div>
+        `;
+    });
+    
+    html += `</div>`;
+    
+    document.getElementById('consumingAppsResults').innerHTML = html;
+    document.getElementById('consumingAppsResults').classList.remove('d-none');
 }
 </script>
 {% endblock %}
