@@ -114,5 +114,31 @@ def get_tags():
         logger.error(f"Error fetching tags: {str(e)}")
         return jsonify({'error': str(e)}), 500
 
+@app.route('/consuming-applications', methods=['POST'])
+def get_consuming_applications():
+    if not session.get('connected'):
+        return jsonify({'error': 'Not connected to AGOL'}), 401
+    
+    try:
+        data = request.get_json()
+        layer_url = data.get('layer_url')
+        app_type = data.get('app_type')
+        
+        if not layer_url or not app_type:
+            return jsonify({'error': 'Missing layer_url or app_type'}), 400
+        
+        agol_service = AGOLService(
+            username=session.get('username'),
+            password=session.get('password'),
+            portal_url=session.get('portal_url')
+        )
+        
+        result = agol_service.find_consuming_applications(layer_url, app_type)
+        return jsonify(result)
+    
+    except Exception as e:
+        logger.error(f"Error finding consuming applications: {str(e)}")
+        return jsonify({'error': str(e)}), 500
+
 if __name__ == '__main__':
     app.run(debug=True)

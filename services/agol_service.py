@@ -3,6 +3,10 @@ from arcgis.features import FeatureLayerCollection
 import logging
 from typing import List, Dict, Any
 
+#https://github.com/Esri/arcgis-python-api/issues/2164
+import urllib3 # imported here just to disable_warnings
+urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
+
 class AGOLService:
     def __init__(self, username: str, password: str, portal_url: str = "https://www.arcgis.com"):
         """
@@ -251,3 +255,289 @@ class AGOLService:
                 'demographics', 'elevation', 'planning', 'utilities', 'emergency',
                 'health', 'education', 'recreation', 'economy', 'government'
             ]
+    
+    def find_consuming_applications(self, layer_url: str, app_type: str = 'Web Map') -> Dict[str, Any]:
+        """
+        Find applications (Web Maps and Experience Builder apps) that consume a specific layer/table
+        
+        Args:
+            layer_url: The URL of the layer/table to search for
+            app_type: Type of application to search for (currently only 'Web Map' is supported)
+        
+        Returns:
+            Dictionary containing consuming applications and their details
+        """
+        try:
+            # Search for both Web Map and Experience items
+            consuming_apps = []
+            
+            # Search for Web Maps
+            #Also returns experience builder apps, instant apps
+            web_map_items = self.gis.content.search(
+                query='type:"Web Map"',
+                max_items=1000,
+                outside_org=False
+            )
+            
+            story_map_items = self.gis.content.search(
+                query='type:"StoryMap"',
+                max_items=1000,
+                outside_org=False
+            )
+            
+            dashboard_items = self.gis.content.search(
+                query='type:"Dashboard"',
+                max_items=1000,
+                outside_org=False
+            )
+            
+            experience_builder_items = self.gis.content.search(
+                query='type:"Web Experience"',
+                max_items=1000,
+                outside_org=False
+            )
+            
+            search_results = web_map_items + story_map_items + dashboard_items + experience_builder_items
+            
+            for item in search_results:
+                try:
+                    if self._check_if_consumes_layer(item, layer_url):
+                        # Map the item type to a user-friendly name
+                        app_type = self._get_app_type_name(item.type)
+                        
+                        app_info = {
+                            'id': item.id,
+                            'title': item.title,
+                            'type': app_type,
+                            'owner': item.owner,
+                            'url': item.homepage if hasattr(item, 'homepage') else None,
+                            'created': str(item.created) if hasattr(item, 'created') else None,
+                            'modified': str(item.modified) if hasattr(item, 'modified') else None,
+                            'description': item.description if hasattr(item, 'description') else None,
+                        }
+                        consuming_apps.append(app_info)
+                except Exception as e:
+                    self.logger.warning(f"Error checking item {item.title}: {str(e)}")
+                    continue
+            
+            return {
+                'consuming_applications': consuming_apps,
+                'total_consumers': len(consuming_apps),
+                'app_type': 'Web Map and Experience',
+                'layer_url': layer_url
+            }
+            
+        except Exception as e:
+            self.logger.error(f"Error finding consuming applications: {str(e)}")
+            raise
+    
+    def _check_if_consumes_layer(self, item, layer_url: str) -> bool:
+        """
+        Check if an application item consumes the specified layer
+        
+        Args:
+            item: ArcGIS item object
+            layer_url: The layer URL to search for
+        
+        Returns:
+            True if the item consumes the layer, False otherwise
+        """
+        try:
+            # Get the item's data
+            item_data = item.get_data()
+            
+            if item_data is None:
+                return False
+            
+            # Convert to string to search through
+            data_str = str(item_data).lower()
+            layer_url_lower = layer_url.lower()
+            
+            # Extract the base service URL (without layer ID)
+            # e.g., "https://services7.arcgis.com/FeatureService/0" -> "https://services7.arcgis.com/FeatureService"
+            base_service_url = self._get_base_service_url(layer_url_lower)
+            
+            # Check if layer URL appears in the item data
+            if layer_url_lower in data_str:
+                return True
+            
+            # Also check if base service URL appears in the item data
+            if base_service_url and base_service_url in data_str:
+                return True
+            
+            # For Web Maps, check the operationalLayers and baseMap layers
+            if item.type == 'Web Map' and isinstance(item_data, dict):
+                operational_layers = item_data.get('operationalLayers', [])
+                for layer in operational_layers:
+                    if isinstance(layer, dict) and 'url' in layer:
+                        layer_url_in_item = layer['url'].lower()
+                        # Check for exact layer URL match (not just base service)
+                        if layer_url_in_item == layer_url_lower:
+                            return True
+                        # Also check if exact match with trailing slash
+                        if layer_url_in_item == layer_url_lower + '/' or layer_url_lower == layer_url_in_item + '/':
+                            return True
+                
+                # Also check basemap layers
+                basemap = item_data.get('baseMap', {})
+                if isinstance(basemap, dict):
+                    base_layers = basemap.get('baseMapLayers', [])
+                    for layer in base_layers:
+                        if isinstance(layer, dict) and 'url' in layer:
+                            layer_url_in_item = layer['url'].lower()
+                            if layer_url_in_item == layer_url_lower or layer_url_in_item == layer_url_lower + '/' or layer_url_lower == layer_url_in_item + '/':
+                                return True
+            
+            # For Experience Builder apps, check the dataSources
+            if item.type == 'Web Experience' and isinstance(item_data, dict):
+                data_sources = item_data.get('dataSources', [])
+                
+                if isinstance(data_sources, dict):
+                    for key, value in data_sources.items():
+                        if not isinstance(value, dict):
+                            continue
+                        
+                        ds_type = data_sources[key]['type'].upper()
+                        
+                        # Check FEATURE_SERVICE data sources
+                        if ds_type == 'FEATURE_SERVICE':
+                            ds_url = data_sources[key]['url'].lower()
+                            if ds_url:
+                                # Check both full URL and base service URL
+                                if layer_url_lower in ds_url or (base_service_url and base_service_url in ds_url):
+                                    return True
+                        
+                        # Check WEB_MAP data sources - need to walk through their data sources
+                        elif ds_type == 'WEB_MAP':
+                            try:
+                                web_map_id = data_sources[key]['itemId']
+                                if web_map_id:
+                                    # Get the web map item and check its data sources
+                                    web_map_item = self.gis.content.get(web_map_id)
+                                    if web_map_item:
+                                        # Recursively check if the web map consumes the layer
+                                        if self._check_if_consumes_layer(web_map_item, layer_url):
+                                            return True
+                            except Exception as e:
+                                self.logger.debug(f"Error checking WEB_MAP data source: {str(e)}")
+                                continue
+                            
+            if item.type == 'StoryMap' and isinstance(item_data, dict):
+                resources = item_data.get('resources', [])
+                
+                if isinstance(resources, dict):
+                    for key,value in resources.items():
+                        if not isinstance(value, dict):
+                            continue
+                        
+                        try:
+                            if 'data' in value:
+                                if 'itemId' in value['data']:
+                                    subitem = self.gis.content.get(value['data']['itemId'])
+                                    if self._check_if_consumes_layer(subitem, layer_url):
+                                        return True
+                        except Exception as e:
+                            self.logger.debug(f"Error checking StoryMap resource: {str(e)}")
+                            continue
+            
+            if item.type == 'Dashboard' and isinstance(item_data, dict):
+                
+                if 'desktopView' in item_data:
+                    desktop_view = item_data['desktopView']
+                    
+                    if 'widgets' in desktop_view and isinstance(desktop_view['widgets'], list):
+                        for widget in desktop_view['widgets']:
+                            if not isinstance(widget, dict):
+                                continue
+                            
+                            if 'itemId' in widget:
+                                try:
+                                    subitem = self.gis.content.get(widget['itemId'])
+                                    if self._check_if_consumes_layer(subitem, layer_url):
+                                        return True
+                                except Exception as e:
+                                    self.logger.debug(f"Error checking Dashboard widget: {str(e)}")
+                                    continue
+                
+            if item.type == 'Web Mapping Application' and isinstance(item_data, dict):
+                if not isinstance(item_data['values'], dict):
+                    return False
+                
+                if 'webmap' in item_data['values']:
+                    web_map_id = item_data['values']['webmap']
+                    try:
+                        web_map_item = self.gis.content.get(web_map_id)
+                        if self._check_if_consumes_layer(web_map_item, layer_url):
+                            return True
+                    except Exception as e:
+                        self.logger.debug(f"Error checking Web Mapping Application webmap: {str(e)}")
+                        pass
+                
+                if 'searcgConfiguration' in item_data['values']:
+                    if 'sources' in item_data['values']['searchConfiguration']:
+                        if isinstance(item_data['values']['searchConfiguration']['sources'], list):
+                            sources = item_data['values']['searchConfiguration']['sources']
+                            for source in sources:
+                                if not isinstance(source, dict):
+                                    continue 
+                                if 'layer' in source and 'url' in source['layer']:
+                                    source_layer_url = source['layer']['url'].lower()
+                                    if (layer_url_lower in source_layer_url) or \
+                                    (base_service_url and base_service_url in source_layer_url):
+                                        return True
+                            
+            return False
+        
+
+            
+        except Exception as e:
+            self.logger.debug(f"Error checking layer consumption for item: {str(e)}")
+            return False
+    
+    def _get_base_service_url(self, layer_url: str) -> str:
+        """
+        Extract the base service URL from a layer URL by removing the layer/table ID
+        
+        Args:
+            layer_url: The full layer URL (e.g., "https://services7.arcgis.com/FeatureService/0")
+        
+        Returns:
+            The base service URL (e.g., "https://services7.arcgis.com/FeatureService") or empty string if unable to extract
+        """
+        try:
+            # Handle URLs like "https://services7.arcgis.com/path/to/FeatureServer/0"
+            # by removing the trailing /ID pattern
+            if layer_url:
+                # Split by '/' and look for numeric ID at the end
+                parts = layer_url.rstrip('/').split('/')
+                if parts and parts[-1].isdigit():
+                    # Remove the numeric ID and rejoin
+                    return '/'.join(parts[:-1])
+            return ''
+        except Exception as e:
+            self.logger.debug(f"Error extracting base service URL: {str(e)}")
+            return ''
+    
+    def _get_app_type_name(self, item_type: str) -> str:
+        """
+        Map ArcGIS item type to user-friendly application type name
+        
+        Args:
+            item_type: The type string from the ArcGIS item
+        
+        Returns:
+            User-friendly application type name
+        """
+        # Map various ArcGIS type strings to user-friendly names
+        type_mapping = {
+            'Web Map': 'Web Map',
+            'Web Mapping Application': 'Web Mapping Application',
+            'StoryMap': 'Story Map',
+            'Story Map': 'Story Map',
+            'Dashboard': 'Dashboard',
+            'Web Experience': 'Web Experience',
+            'Experience': 'Web Experience',
+        }
+        
+        # Return the mapped type or the original if no mapping exists
+        return type_mapping.get(item_type, item_type)
